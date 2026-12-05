@@ -9,11 +9,8 @@ allowBuilds:
 
 overrides:
   hono: 4.13.18
-  # Upstream declares ^10, which has no patched release; our lint config does
-  # not enable allowDefaultProject (the parser's only minimatch use). Remove
-  # this override when typescript-estree supports a patched minimatch version.
-  '@typescript-eslint/typescript-estree>minimatch': 11.0.8
-  # ESLint 10 and config-array also declare vulnerable minimatch 10. Both use
-  # the Minimatch constructor and match method; remove when they support a fix.
-  'eslint>minimatch': 11.0.8
-  '@eslint/config-array>minimatch': 11.0.8
+  # Upstream still declares ^10; use the patched v11 until it supports a fixed
+  # version directly. The repository's lint command passes with this override.
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.10
+  'eslint>minimatch': 11.0.10
+  '@eslint/config-array>minimatch': 11.0.10
