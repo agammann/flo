@@ -107,6 +107,7 @@ describe("Flo end-to-end demo workflow", () => {
       end: slot.end
     });
     assert.equal(prepared.requiresConfirmation, true);
+    assert.match(prepared.summary, /9:00 AM PDT to .*11:00 AM PDT/);
     assert.match(prepared.summary, /No action has been executed/);
 
     const result = await resumedAgent.confirmTransaction(actor, prepared.confirmationToken);
@@ -159,7 +160,7 @@ describe("Flo end-to-end demo workflow", () => {
       assert.equal(ownerRepair.status, "scheduled");
       assert.equal(ownerRepair.scheduledStart, slot.start);
       assert.equal(ownerRepair.scheduledEnd, slot.end);
-      assert.match(ownerView.voice, /repair 1842: scheduled\. Service starts .* UTC and ends .* UTC\./);
+      assert.match(ownerView.voice, /repair 1842: scheduled\. Service starts .*9:00 AM PDT and ends .*11:00 AM PDT\./);
 
       const other = await signIn("other-owner");
       const otherList = await ask(other, "Show my repairs");
@@ -174,7 +175,7 @@ describe("Flo end-to-end demo workflow", () => {
       assert.match(denied.voice, /not available for your account/);
       assert.deepEqual(denied, await ask(other, "Show repair 9999"));
       const otherResponses = JSON.stringify([otherList, denied]);
-      assert.doesNotMatch(otherResponses, /1842|F-150|UTC/i);
+      assert.doesNotMatch(otherResponses, /1842|F-150|UTC|PDT|PST/i);
       assert.ok(!otherResponses.includes(slot.start) && !otherResponses.includes(slot.end));
     });
   });

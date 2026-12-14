@@ -1,3 +1,4 @@
+import { formatShopTime } from './shop-time.js';
 import { browserRequest } from './browser-request.js';
 const conversation = document.querySelector('#conversation');
 const details = document.querySelector('#details');
@@ -20,8 +21,8 @@ function render(data) {
   row('Repair', data.repairNumber);
   if ('vehicle' in data) {
     row('Vehicle', data.vehicle); row('Status', data.status.replaceAll('_', ' '));
-    row('Scheduled service', data.scheduledStart ? new Date(data.scheduledStart).toLocaleString('en-US', {timeZone:'UTC'}) + ' UTC' : 'Not scheduled');
-    if (data.scheduledEnd) row('Scheduled end', new Date(data.scheduledEnd).toLocaleString('en-US', {timeZone:'UTC'}) + ' UTC');
+    row('Scheduled service', data.scheduledStart ? formatShopTime(data.scheduledStart) : 'Not scheduled');
+    if (data.scheduledEnd) row('Scheduled end', formatShopTime(data.scheduledEnd));
   } else {
     for (const part of data.parts) row(`${part.quantity} × ${part.description}`, money(part.totalCents));
     for (const labor of data.labor) row(labor.description, money(labor.totalCents));

@@ -182,7 +182,7 @@ test("offline hosted read path renders the new appointment to A and hides it fro
   assert.equal(owner.ok, true);
   assert.deepEqual(owner.data.data, plan.expectedAfter.repair);
   assert.deepEqual(owner.tools, ["get_my_repair"]);
-  assert.match(owner.voice, /repair 1842: scheduled\. Service starts .*5:00 PM UTC and ends .*7:00 PM UTC/);
+  assert.match(owner.voice, /repair 1842: scheduled\. Service starts .*9:00 AM PST and ends .*11:00 AM PST/);
   const estimate = await ask(sessionA, "Show estimate 1842");
   assert.equal(estimate.data, null);
   assert.match(estimate.voice, /not prepared an estimate/);
@@ -193,5 +193,5 @@ test("offline hosted read path renders the new appointment to A and hides it fro
   assert.equal(foreign.ok, false);
   assert.equal(foreign.data, null);
   assert.deepEqual(foreign, await ask(sessionB, "Show repair 9999"));
-  assert.doesNotMatch(JSON.stringify([other, foreign]), /1842|Ford F-150|2026-11-25|5:00 PM UTC|7:00 PM UTC/);
+  assert.doesNotMatch(JSON.stringify([other, foreign]), /1842|Ford F-150|2026-11-25|5:00 PM UTC|7:00 PM UTC|9:00 AM PST|11:00 AM PST/);
 });

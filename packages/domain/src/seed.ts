@@ -12,8 +12,15 @@ import type { Actor } from "@flo/shared-types";
 
 const iso = (date: Date): string => date.toISOString();
 const dateOnly = (date: Date): string => date.toISOString().slice(0, 10);
+const shopZone = "America/Los_Angeles";
+const appointment = new Intl.DateTimeFormat("en-US", {
+  timeZone: shopZone, month: "short", day: "numeric", year: "numeric",
+  hour: "numeric", minute: "2-digit", timeZoneName: "short"
+});
+export const formatShopTime = (instant: string): string => appointment.format(new Date(instant));
+
 const shopDateTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Los_Angeles",
+  timeZone: shopZone,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",

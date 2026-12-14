@@ -28,6 +28,17 @@ services publicly. Follow the [shop workflow](#shop-demonstration-workflow) belo
 The hosted site does not automatically enroll judges or synchronize with these
 local records. Do not share private test-account credentials.
 
+### Try one fictional repair
+
+In a fresh local shop, enter each command separately. All actions use simulated services. Appointment times use the shop’s Pacific time (PST in winter, PDT in summer), regardless of your device settings.
+
+1. Enter `Open work order 1842`, then `The alternator failed`.
+2. Enter `Find compatible replacements under $300 that can arrive tomorrow`, then `Which gives us the best margin without using the cheapest part?` Expect Premier Auto Source at a shop cost of $289 and a customer part price of $390.15.
+3. Enter `Add it to the estimate and request approval`. The $561.33 estimate should be pending.
+4. Enter `Simulate customer approval`. Select **Start a fresh conversation** and ask `What happened with the Ford?` to check that the approval survived.
+5. Enter `Order the alternator and schedule the truck in Bay 2 tomorrow morning`. Review the summary. No order or reservation exists yet.
+6. If the details are correct, enter `Confirm`. Expect a simulated order and a Bay 2 appointment for work order 1842.
+
 ## The problem
 
 Technicians often work with gloves, tools, lifts, machinery, and dirty parts. Looking up a job in one system, checking stock in another, comparing suppliers, rebuilding an estimate, contacting a customer, and then scheduling the repair forces repeated context switching at exactly the wrong moment.

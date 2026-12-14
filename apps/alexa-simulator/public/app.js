@@ -1,3 +1,4 @@
+import { formatShopTime } from './shop-time.js';
 import { browserRequest } from './browser-request.js';
 import { estimateView } from './estimate-view.js';
 const $ = (selector) => document.querySelector(selector);
@@ -19,7 +20,6 @@ let lastNarrationOk = null;
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>'"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[character]);
 const dollars = (cents) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(cents ?? 0) / 100);
-const time = (value) => value ? new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }).format(new Date(value)) : "—";
 
 function addMessage(role, text) {
   const article = document.createElement("article");
@@ -94,13 +94,13 @@ function render(view, data) {
   } else if (view === "confirmation") {
     const bayMatch = String(data?.summary ?? "").match(/\b(?:bay-|Bay )([a-z0-9-]+)/i);
     state.pending = `Order + ${bayMatch ? `Bay ${bayMatch[1]}` : "schedule"}`; statusPill.textContent = "Confirmation required"; statusPill.className = "status-pill pending";
-    canvas.innerHTML = `<div class="summary-card"><span class="eyebrow">Action review</span><h3>Confirm purchase and schedule</h3><p>${escapeHtml(data.summary)}</p></div><div class="detail-grid"><div class="detail"><label>Safety state</label><p>No action executed</p></div><div class="detail"><label>Confirmation expires</label><p>${time(data.expiresAt)}</p></div></div><div class="transaction-actions" role="group" aria-label="Transaction decision"><button class="primary-action" type="button" data-command="Confirm">Confirm purchase and schedule</button><button class="secondary-action" type="button" data-command="Cancel">Cancel</button></div><p class="transaction-note">Confirm executes the exact order and appointment shown above. Cancel leaves both systems unchanged.</p>`;
+    canvas.innerHTML = `<div class="summary-card"><span class="eyebrow">Action review</span><h3>Confirm purchase and schedule</h3><p>${escapeHtml(data.summary)}</p></div><div class="detail-grid"><div class="detail"><label>Safety state</label><p>No action executed</p></div><div class="detail"><label>Confirmation expires</label><p>${formatShopTime(data.expiresAt)}</p></div></div><div class="transaction-actions" role="group" aria-label="Transaction decision"><button class="primary-action" type="button" data-command="Confirm">Confirm purchase and schedule</button><button class="secondary-action" type="button" data-command="Cancel">Cancel</button></div><p class="transaction-note">Confirm executes the exact order and appointment shown above. Cancel leaves both systems unchanged.</p>`;
   } else if (view === "cancelled") {
     state.pending = "None"; statusPill.textContent = "Not executed"; statusPill.className = "status-pill";
     canvas.innerHTML = `<div class="summary-card"><span class="eyebrow">Transaction cancelled</span><h3>No action was taken</h3><p>${data?.hadPendingTransaction ? "The prepared purchase and schedule were discarded. No supplier order was placed and no bay was reserved." : "There was no prepared purchase or schedule to cancel."}</p></div>`;
   } else if (view === "schedule") {
     state.pending = "None"; statusPill.textContent = "Scheduled"; statusPill.className = "status-pill good";
-    canvas.innerHTML = `<div class="summary-card good"><span class="eyebrow">Transaction complete</span><h3>Order placed · ${escapeHtml(displayBay(data.scheduleSlot?.bayId))} reserved</h3><p>${escapeHtml(data.summary ?? "The supplier order and schedule were confirmed. Audit records were created for both actions.")}</p></div><div class="overview-grid"><div class="metric"><span>Order</span><strong>${escapeHtml(displayStatus(data.purchaseOrder?.status ?? "Placed"))}</strong></div><div class="metric"><span>Bay</span><strong>${escapeHtml(displayBay(data.scheduleSlot?.bayId))}</strong></div><div class="metric"><span>Job</span><strong>${escapeHtml(displayStatus(data.workOrder?.status ?? "Scheduled"))}</strong></div></div><div class="detail-grid"><div class="detail"><label>Scheduled start</label><p>${time(data.scheduleSlot?.start)}</p></div><div class="detail"><label>Purchase order</label><p>${escapeHtml(data.purchaseOrder?.id ?? "Confirmed")}</p></div></div>`;
+    canvas.innerHTML = `<div class="summary-card good"><span class="eyebrow">Transaction complete</span><h3>Order placed · ${escapeHtml(displayBay(data.scheduleSlot?.bayId))} reserved</h3><p>${escapeHtml(data.summary ?? "The supplier order and schedule were confirmed. Audit records were created for both actions.")}</p></div><div class="overview-grid"><div class="metric"><span>Order</span><strong>${escapeHtml(displayStatus(data.purchaseOrder?.status ?? "Placed"))}</strong></div><div class="metric"><span>Bay</span><strong>${escapeHtml(displayBay(data.scheduleSlot?.bayId))}</strong></div><div class="metric"><span>Job</span><strong>${escapeHtml(displayStatus(data.workOrder?.status ?? "Scheduled"))}</strong></div></div><div class="detail-grid"><div class="detail"><label>Scheduled start</label><p>${formatShopTime(data.scheduleSlot?.start)}</p></div><div class="detail"><label>Purchase order</label><p>${escapeHtml(data.purchaseOrder?.id ?? "Confirmed")}</p></div></div>`;
   } else if (view === "job") {
     const wo = data.workOrder ?? state.workOrder; const asset = data.asset ?? state.asset; if (wo) state.workOrder = wo; if (asset) state.asset = asset; if (data.approval?.status) state.approval = data.approval.status;
     statusPill.textContent = data.approval?.status === "approved" ? "Approved" : "Job updated"; statusPill.className = data.approval?.status === "approved" ? "status-pill good" : "status-pill pending";

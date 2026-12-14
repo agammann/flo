@@ -3,6 +3,7 @@ import type { AdapterSet, SupplierSearchResult } from "@flo/adapters";
 import { checkCompatibility, rankSupplierOptions, type CompatibilityResult, type RankedSupplierPart } from "@flo/compatibility-engine";
 import {
   createDemoDates,
+  formatShopTime,
   requirePermission,
   requireWorkOrderRead,
   type Approval,
@@ -629,7 +630,7 @@ export class FloOrchestrator {
       confirmationToken: token,
       expiresAt,
       requiresConfirmation: true,
-      summary: `Ready to order ${supplierPart.supplierSku} from ${supplierName} for ${formatCurrency(supplierPart.priceCents + supplierPart.shippingCostCents)} and schedule work order ${workOrder.workOrderNumber} in ${input.bayId} from ${input.start} to ${input.end}. No action has been executed.`
+      summary: `Ready to order ${supplierPart.supplierSku} from ${supplierName} for ${formatCurrency(supplierPart.priceCents + supplierPart.shippingCostCents)} and schedule work order ${workOrder.workOrderNumber} in ${input.bayId} from ${formatShopTime(input.start)} to ${formatShopTime(input.end)}. No action has been executed.`
     };
   }
 
