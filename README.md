@@ -28,6 +28,20 @@ services publicly. Follow the [shop workflow](#shop-demonstration-workflow) belo
 The hosted site does not automatically enroll judges or synchronize with these
 local records. Do not share private test-account credentials.
 
+### Read-only preview without Docker
+
+Run this from the repository root with Node.js 24 LTS or Node.js 22.18+
+on the 22.x line. No package install, running services or credentials are needed.
+
+```sh
+node scripts/preview.mjs
+```
+
+Expect fictional work order **1842**, a **2019 Ford F-150** in diagnosis
+with a battery warning light and intermittent starting trouble. The preview
+reads a fresh copy of the sample data in memory. It sends no requests and
+leaves any running demo unchanged.
+
 ### Try one fictional repair
 
 In a fresh local shop, enter each command separately. All actions use simulated services. Appointment times use the shop’s Pacific time (PST in winter, PDT in summer), regardless of your device settings.
