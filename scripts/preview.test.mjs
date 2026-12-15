@@ -10,6 +10,7 @@ test("the read-only preview shows the fictional repair summary and local shop in
     "Status: diagnosis",
     "Reported problem: Battery warning light and intermittent no start",
     "Read-only preview. No changes saved or requests sent.",
-    'Next, once the local shop is running, open http://127.0.0.1:4200/shop and click "Open demo job".'
+    'Next, once the local shop is running, open http://127.0.0.1:4200/shop and click "Open demo job".',
+    "Look for WO 1842 and a DIAGNOSIS badge in the Work order panel."
   ]);
 });
