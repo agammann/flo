@@ -8,6 +8,23 @@ describe("estimate engine", () => {
     assert.equal(applyMarkup(21900, 3500), 29565);
   });
 
+  it("uses discounted pre-tax revenue for the gross margin on work order 1842", () => {
+    const state = createDemoState();
+    const part = state.parts.find((item) => item.id === "part-alt-oem-289")!;
+    const offer = state.supplierParts.find((item) => item.partId === part.id && item.supplierId === "supplier-c")!;
+    const input = { id: "estimate-test", workOrderId: "wo-1842", part, offer };
+    const original = calculateEstimate(input);
+    assert.equal(original.totalCents, 56133);
+    assert.equal(original.grossMarginCents, 23915);
+
+    const discounted = calculateEstimate({ ...input, discountCents: 1000 });
+    assert.equal(discounted.totalCents, 55050);
+    assert.equal(discounted.grossMarginCents, 22915);
+
+    const free = calculateEstimate({ ...input, discountCents: original.subtotalCents + 1 });
+    assert.equal(free.grossMarginCents, -free.shopCostCents);
+  });
+
   it("calculates money entirely in integer cents", () => {
     const state = createDemoState(new Date("2026-09-03T12:00:00.000Z"));
     const part = state.parts.find((item) => item.id === "part-alt-premium-219")!;

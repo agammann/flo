@@ -71,7 +71,8 @@ export const calculateEstimate = (input: CalculateEstimateInput): Estimate => {
     (policy.taxableLabor ? laborTotalCents : 0) +
     (policy.taxableFees ? policy.shopFeeCents : 0);
   const taxCents = percentage(Math.max(0, taxableSubtotalCents - discountCents), policy.taxRateBasisPoints);
-  const totalCents = Math.max(0, subtotalCents - discountCents) + taxCents;
+  const discountedSubtotalCents = Math.max(0, subtotalCents - discountCents);
+  const totalCents = discountedSubtotalCents + taxCents;
   const now = (input.now ?? new Date()).toISOString();
 
   return {
@@ -86,7 +87,7 @@ export const calculateEstimate = (input: CalculateEstimateInput): Estimate => {
     discountCents,
     totalCents,
     shopCostCents: lineCostCents,
-    grossMarginCents: subtotalCents - lineCostCents,
+    grossMarginCents: discountedSubtotalCents - lineCostCents,
     status: "draft",
     approvalStatus: "not_requested",
     createdAt: now,
