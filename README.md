@@ -4,6 +4,10 @@
 
 Flo connects conversational commands to structured repair information and service workflows through MCP. The vehicle-owner preview reviews repair status and customer estimates. The separate shop demo covers diagnostics, compatible parts, supplier availability, approvals, purchasing and scheduling. Both are custom simulations, not a deployed Alexa+ add-on. The adapter boundaries remain extensible beyond automotive repair.
 
+**[Adjust a fictional shop estimate](https://project-demos.alx21.chatgpt.site/flo/)** · [Demo source](https://github.com/agammann/flo/blob/main/docs/try-it.html)
+
+This standalone calculator uses fictional data and has no connection to the shop or customer services.
+
 ![Flo shop demo showing the selected part, a $561.33 estimate and pending customer approval](docs/demo/release-2026-09-08/estimate.jpg)
 
 > Project status, September 8, 2026: local deterministic engines, four simulated APIs, shop workflow, transaction controls, MCP transport and a read-only vehicle-owner preview are implemented. `/mcp` exposes 28 shop tools in demo mode (25 otherwise); `/customer/mcp` exposes three separate read-only tools only in demo mode and returns 401 otherwise. A separate AWS-hosted customer website supports real Login with Amazon and durable sessions. One independently approved fictional customer completed private approval/redemption and can read its own hosted repair fixture but not another customer's fixture. Sign-in alone never grants repair ownership. These static hosted records are not synchronized with the local shop demo and contain no estimate or schedule. The narrow Bedrock narrator has recorded live verification. Official Alexa+ account linking, add-on deployment, certification, MCP App packaging, AgentCore and durable shop business state remain incomplete.

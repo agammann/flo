@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Flo · Shop estimate</title>
+<style>
+:root {
+  color-scheme: dark;
+  --accent: #ffb238;
+  --muted: #bcbccc;
+  --line: #343645;
+  --bg: #10111c;
+}
+* { box-sizing: border-box }
+body {
+  margin: auto;
+  padding: 0 5%;
+  max-width: 1200px;
+  min-height: 100vh;
+  color: #faf9fe;
+  font: 16px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: radial-gradient(ellipse at 5% 15%, #211e3a, transparent 52%), #0b0c15;
+}
+button, input { color: inherit; font: inherit }
+button, a, .option, [type=radio] { cursor: pointer }
+button {
+  background: transparent;
+  border: 1px solid #555668;
+  border-radius: 11px;
+  min-height: 48px;
+  padding: 0 18px;
+  font-weight: 650;
+}
+:focus-visible { outline: 3px solid #92caff; outline-offset: 4px }
+a { color: inherit; text-underline-offset: 4px }
+a:hover, button:hover { color: var(--accent); border-color: var(--accent) }
+header, .row, .hero, footer, .edit, .option { display: flex; align-items: center; gap: 16px }
+header { min-height: 84px; border-bottom: 1px solid var(--line) }
+header strong { font-size: 26px; letter-spacing: -1px; margin-left: -6px }
+header a { margin-left: auto }
+small, footer, header span, .tag, .note { font-size: 14px; color: var(--muted) }
+.row, .hero, footer { justify-content: space-between }
+.hero { padding: 30px 0 }
+.truck { width: 35%; max-width: 340px; color: var(--accent) }
+h1, h2, p { margin: 0 }
+h1 { font-size: clamp(32px, 4vw, 48px); letter-spacing: -.045em; line-height: 1.1 }
+.hero p { margin-top: 10px; color: var(--muted) }
+.hero b { color: var(--accent); font-weight: 600 }
+h2 { font-size: 20px; letter-spacing: -.02em }
+main {
+  display: grid;
+  grid-template-columns: 1fr 1.08fr;
+  grid-template-areas: "quote offers" "lines offers";
+  border: 1px solid var(--line);
+  border-radius: 23px;
+  background: #171927;
+  box-shadow: 0 20px 48px #0003;
+  --pad: clamp(22px, 3vw, 36px);
+}
+section { padding: var(--pad); min-width: 0 }
+.quote { grid-area: quote; padding-bottom: 0 }
+.tag { color: var(--accent); display: flex; align-items: center; gap: 8px }
+.tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor }
+#total { font-weight: 680; letter-spacing: -.055em; font-size: clamp(44px, 5vw, 64px); line-height: 1.35 }
+.edit { margin-top: 13px; gap: 10px }
+.field {
+  border: 1px solid #626476;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  background: var(--bg);
+  padding: 0 12px;
+  flex: 1;
+  min-width: 0;
+}
+#amount { width: 100%; padding: 10px 6px; background: none; color: white; border: 0; min-height: 46px }
+.field:focus-within { outline: 3px solid #92caff; outline-offset: 2px }
+#amount:focus { outline: 0 }
+#toggle { background: var(--accent); border-color: var(--accent); color: #19111b }
+#toggle[aria-pressed=true] { background: #332818; color: var(--accent) }
+#toggle:hover { box-shadow: 0 0 0 2px #ffdb9c }
+#error { color: #ffaea1; margin-top: 10px }
+.lines { grid-area: lines; padding-top: 22px }
+.lines .row { padding: 5px 0; color: var(--muted) }
+.lines b { color: #faf9fe; font-weight: 550 }
+.lines .margin { border-top: 1px dashed #545568; margin-top: 12px; padding-top: 16px }
+.offers { grid-area: offers; border-left: 1px solid var(--line) }
+.option { margin: 14px 0; border: 1px solid #424456; border-radius: 14px; padding: 18px 16px }
+.option:hover { border-color: #968772 }
+.option:has(:checked) { background: #302923; border-color: var(--accent) }
+.option input { margin: 0; width: 20px; height: 20px; flex: none; accent-color: var(--accent) }
+.option b { margin-left: auto; font-weight: 620; font-size: 18px }
+.option:has(:checked) b { color: var(--accent) }
+small { display: block; margin-top: 3px }
+.note { margin-top: 20px; line-height: 1.6 }
+footer { padding: 24px 0; flex-wrap: wrap }
+@media(max-width: 920px) {
+  body { padding: 0 3% }
+  .option { padding: 14px 10px; gap: 10px }
+  .edit label { font-size: 14px }
+  button { padding: 0 12px }
+}
+@media(max-width: 760px) {
+  body { max-width: 560px; padding: 0 16px }
+  header { min-height: 66px; gap: 12px }
+  header span, .truck { display: none }
+  header button { min-height: 42px }
+  .hero { padding: 20px 0 }
+  .hero p { font-size: 14px; margin-top: 6px }
+  main { display: block; --pad: 18px }
+  .quote { padding-bottom: 18px }
+  .offers, .lines { border-left: 0; border-top: 1px solid var(--line) }
+  h2 { font-size: 17px }
+  .option { margin: 10px 0; padding: 11px 10px }
+  .option b { font-size: 16px }
+  .field { padding: 0 6px }
+  .edit { gap: 8px; margin-top: 10px }
+  .note { margin-top: 12px }
+  .row { gap: 8px }
+  footer { padding: 18px 0 }
+}
+@media(max-width: 365px) {
+  .edit { flex-wrap: wrap }
+  .edit label { width: 100% }
+  .quote .row { flex-wrap: wrap }
+  main { --pad: 12px }
+}
+</style>
+</head>
+<body>
+<header>
+  <svg width="38" height="38" aria-hidden="true">
+    <defs><linearGradient id="heat" x2="1" y2="1"><stop stop-color="#ffb238"/><stop offset="1" stop-color="#ff725e"/></linearGradient></defs>
+    <rect width="38" height="38" rx="11" fill="url(#heat)"/>
+    <path d="M11 27v-7m8 7V10m8 17V15" stroke="#171320" stroke-width="5" stroke-linecap="round"/>
+  </svg>
+  <strong>Flo</strong><span>Shop simulator</span>
+  <a href="https://github.com/agammann/flo">GitHub</a>
+  <button id="reset">Reset</button>
+</header>
+<div class="hero">
+  <div>
+    <h1>Alternator estimate</h1>
+    <p><b>WO 1842</b> &nbsp;·&nbsp; 2019 Ford F-150 XLT &nbsp;·&nbsp; 5.0L V8</p>
+  </div>
+  <svg class="truck" viewBox="0 0 330 105" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+    <defs>
+      <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" stroke-opacity=".17"/></pattern>
+      <g id="wheel"><circle r="18" stroke-width="2"/><circle r="11"/><circle r="7" stroke-dasharray="2 4" stroke-width="4"/><circle r="2"/></g>
+    </defs>
+    <rect width="330" height="105" fill="url(#grid)"/>
+    <path d="M0 97H330M57 0v105M260 0v105" stroke-dasharray="4 4" opacity=".45"/>
+    <path stroke-width="2" d="M34 81H14v-9l5-2V42l12-4 51-5 37-24q5-3 12-3h65l4 32h108v32h4v9l-29 2-4-16-10-8h-18l-11 10-3 14H80l-3-15-11-9H48L37 68Z"/>
+    <path d="M20 46h65l12-11 29-23h17v25H98m51 0V12h41l3 25Zm-4 4v35m-54-30v30h107V41m5 0v35m0-31h105M90 82v4h107v-4M20 51h15l-3 10H20m287-12h-9v15h9M14 71h19m251 0h24m-189-26h11m42 0h11"/>
+    <use href="#wheel" x="57" y="78"/><use href="#wheel" x="260" y="78"/>
+  </svg>
+</div>
+<main>
+  <section class="quote">
+    <div aria-live="polite" aria-atomic="true">
+      <div class="row"><h2>Estimate total</h2><span class="tag" id="status"></span></div>
+      <p id="total"></p>
+    </div>
+    <small id="context"></small>
+    <div class="edit">
+      <label for="amount">Discount</label>
+      <div class="field">$<input id="amount" value="0.00" inputmode="decimal" autocomplete="off" aria-describedby="error"></div>
+      <button id="toggle" aria-pressed="false">Apply $10</button>
+    </div>
+    <p id="error" role="alert" hidden></p>
+  </section>
+  <section class="offers" aria-labelledby="options">
+    <h2 id="options">Choose a 220A alternator</h2>
+    <div id="choices" role="radiogroup" aria-labelledby="options"></div>
+    <p class="note" id="cost"></p>
+    <p class="note">Prices include a 35% markup plus shipping at cost. Tax applies to the discounted part and supplies. Labor is tax-free.</p>
+  </section>
+  <section class="lines" aria-label="Estimate breakdown">
+    <div class="row">Part with shipping <b id="part"></b></div>
+    <div class="row">Labor · 1.2 h at $105 <b>$126.00</b></div>
+    <div class="row">Shop supplies <b>$12.00</b></div>
+    <div class="row">Subtotal <b id="subtotal"></b></div>
+    <div class="row">Discount applied <b id="off"></b></div>
+    <div class="row">Tax · 8.25% <b id="tax"></b></div>
+    <div class="row margin">Gross margin <b id="margin"></b></div>
+    <small>Discounted subtotal less part cost and shipping.</small>
+  </section>
+</main>
+<footer>
+  <span>The original estimate is pending in the sample. Edits are local drafts.</span>
+  <a href="https://github.com/agammann/flo/blob/dbe78d5ef9218a4c155503d45c344462c0c61c0a/packages/estimate-engine/src/estimate.test.ts">Estimate tests</a>
+</footer>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+
+// One compatible offer per part from packages/domain/src/seed.ts.
+const offers = [
+  { brand: "MotorCrafted", type: "OEM-style", supplier: "Premier Auto Source", months: 36, price: 28900, shipping: 0 },
+  { brand: "VoltEdge", type: "Premium new", supplier: "ProMotion Supply", months: 36, price: 21900, shipping: 0 },
+  { brand: "ReGen", type: "Remanufactured", supplier: "ValueLine Parts", months: 12, price: 15900, shipping: 1200 }
+];
+
+// Flo estimate engine, specialized to one part and the default policy.
+const percentage = (cents, basisPoints) => Math.round((cents * basisPoints) / 10000);
+const applyMarkup = (costCents, markupBasisPoints) =>
+  costCents + percentage(costCents, markupBasisPoints);
+const formatCurrency = (cents, currency = "USD") =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
+
+function calculateEstimate(offer, discount) {
+  const part = applyMarkup(offer.price, 3500) + offer.shipping;
+  const taxable = part + 1200;
+  const subtotal = taxable + Math.round(1.2 * 10500);
+  const tax = percentage(Math.max(0, taxable - discount), 825);
+  const net = Math.max(0, subtotal - discount);
+  return { part, subtotal, tax, off: net - subtotal, total: net + tax,
+    margin: net - offer.price - offer.shipping };
+}
+
+const amount = byId("amount");
+const toggle = byId("toggle");
+const choices = offers.map((offer, index) => {
+  const row = document.createElement("label");
+  row.className = "option";
+  const radio = document.createElement("input");
+  radio.type = "radio";
+  radio.name = "alternator";
+  radio.value = index;
+  const name = document.createElement("span");
+  name.textContent = offer.brand;
+  const details = document.createElement("small");
+  details.textContent = offer.type + " · " + offer.months + " mo warranty";
+  name.append(details);
+  const price = document.createElement("b");
+  price.textContent = formatCurrency(calculateEstimate(offer, 0).part);
+  row.append(radio, name, price);
+  byId("choices").append(row);
+  radio.addEventListener("change", render);
+  return radio;
+});
+
+// Parse decimal digits directly, avoiding floating point dollar rounding.
+function discountCents() {
+  const value = amount.value.trim();
+  if (!value) return 0;
+  if (!/^(?:\d{1,6}(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return null;
+  const [whole, fraction = ""] = value.split(".");
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+}
+
+function render() {
+  const offer = offers[choices.findIndex(radio => radio.checked)];
+  const discount = discountCents();
+  const estimate = calculateEstimate(offer, discount ?? 0);
+  const invalid = discount === null;
+  amount.setAttribute("aria-invalid", String(invalid));
+  const message = invalid ? "Enter $0 to $999,999.99 with up to two decimal places."
+    : discount > estimate.subtotal ? "Discount capped at the subtotal. The total cannot go below zero." : "";
+  byId("error").hidden = !message;
+  byId("error").textContent = message;
+  toggle.setAttribute("aria-pressed", String(discount === 1000));
+  toggle.textContent = discount === 1000 ? "Remove $10" : "Apply $10";
+  byId("status").textContent = invalid ? "Check discount"
+    : offer === offers[0] && discount === 0 ? "Awaiting approval" : "Draft · unsent";
+  const savings = calculateEstimate(offer, 0).total - estimate.total;
+  byId("context").textContent = savings
+    ? "Local sample · " + formatCurrency(savings) + " saved including tax"
+    : "Fictional sample · No requests sent";
+  for (const [key, cents] of Object.entries(estimate)) {
+    byId(key).textContent = invalid && !["part", "subtotal"].includes(key) ? "—" : formatCurrency(cents);
+  }
+  byId("cost").textContent = offer.supplier + " · Shop cost " + formatCurrency(offer.price)
+    + " + " + formatCurrency(offer.shipping) + " shipping";
+}
+
+amount.addEventListener("input", render);
+toggle.addEventListener("click", () => {
+  amount.value = discountCents() === 1000 ? "0.00" : "10.00";
+  render();
+});
+function reset() {
+  choices[0].checked = true;
+  amount.value = "0.00";
+  render();
+}
+byId("reset").addEventListener("click", reset);
+reset();
+</script>
+</body>
+</html>
+<!--
+MIT License
+
+Copyright (c) 2026 Flo contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
