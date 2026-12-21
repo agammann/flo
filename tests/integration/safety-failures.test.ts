@@ -81,6 +81,17 @@ describe("transaction and reference safety failures", () => {
     );
   });
 
+  it("clears the previous selection when no offer meets a tighter landed cost limit", async () => {
+    const actor = demoActors.technician;
+    await orchestrator.getWorkOrder(actor, "1842");
+    const budget = await orchestrator.compareParts(actor, { category: "alternator", maximumLandedCostCents: 17999 });
+    assert.equal(budget.recommendation?.landedCostCents, 17100);
+    const empty = await orchestrator.compareParts(actor, { category: "alternator", maximumLandedCostCents: 17099 });
+    assert.equal(empty.recommendation, null);
+    await assert.rejects(orchestrator.createEstimate(actor, {}), (error: unknown) => error instanceof FloError && error.code === "NO_SELECTED_PART");
+    assert.equal((await adapters.shop.getWorkOrder("1842")).estimateId, null);
+  });
+
   it("rejects an incompatible supplier SKU before previewing or saving an estimate", async () => {
     const actor = demoActors.technician;
     await orchestrator.getWorkOrder(actor, "1842");

@@ -71,6 +71,7 @@ const displayStatus = (value) => String(value ?? "Unknown").replaceAll("_", " ")
 
 function render(view, data) {
   if (view === "work-order") {
+    if (state.workOrder?.id !== data.workOrder.id) state.approval = data.workOrder.estimateId ? "Unknown" : "Not requested";
     state.workOrder = data.workOrder; state.asset = data.asset; state.pending = "None";
     statusPill.textContent = String(data.workOrder.status); statusPill.className = "status-pill pending";
     canvas.innerHTML = `<div class="asset-title"><div><span class="eyebrow">${escapeHtml(data.asset.type)}</span><h3>${escapeHtml(data.asset.year)} ${escapeHtml(data.asset.make)} ${escapeHtml(data.asset.model)}</h3><p>${escapeHtml(data.asset.engine)} · ${Number(data.asset.mileage).toLocaleString()} mi</p></div><strong class="wo-number">WO ${escapeHtml(data.workOrder.workOrderNumber)}</strong></div>
@@ -79,8 +80,14 @@ function render(view, data) {
   } else if (view === "parts") {
     const rows = offersFrom(data);
     const selected = rows.find((row) => row.recommended) ?? rows[0];
+    if (!selected) {
+      statusPill.textContent = "No matches"; statusPill.className = "status-pill"; state.pending = "None";
+      canvas.innerHTML = '<div class="summary-card"><h3>No compatible offers</h3><p>No option met the current constraints. Try another search.</p></div>';
+      setContext();
+      return;
+    }
     statusPill.textContent = "Options ready"; statusPill.className = "status-pill good"; state.pending = "Part selected";
-    canvas.innerHTML = `<div class="summary-card"><span class="eyebrow">Recommendation</span><h3>${escapeHtml(selected?.part?.brand ?? "Compatible part")} · ${escapeHtml(selected?.supplier?.name ?? selected?.offer?.supplierId ?? "Supplier")}</h3><p>${selected ? `${escapeHtml(selected.part?.qualityTier ?? "Quality")} option with ${escapeHtml(selected.offer?.warrantyMonths)}-month warranty, arriving ${escapeHtml(selected.offer?.deliveryDate)}.` : "No option met the current constraints."}</p></div>
+    canvas.innerHTML = `<div class="summary-card"><span class="eyebrow">Recommendation</span><h3>${escapeHtml(selected?.part?.brand ?? "Compatible part")} · ${escapeHtml(selected?.supplier?.name ?? selected?.offer?.supplierId ?? "Supplier")}</h3><p>${escapeHtml(selected.part?.qualityTier ?? "Quality")} option with ${escapeHtml(selected.offer?.warrantyMonths)}-month warranty, arriving ${escapeHtml(selected.offer?.deliveryDate)}.</p></div>
       <div class="parts-carousel" aria-label="Compatible part options">${rows.map((row) => `<article class="part-card ${row.recommended ? "recommended" : ""}">${row.recommended ? `<span class="recommend">Recommended</span>` : ""}<h3>${escapeHtml(row.part?.brand ?? row.offer?.brand ?? "Part")}</h3><p class="part-subtitle">${escapeHtml(row.part?.partNumber ?? row.offer?.partNumber ?? row.offer?.supplierSku)} · ${escapeHtml(row.supplier?.name ?? row.offer?.supplierId ?? "Supplier")}</p><div class="part-price"><strong>${dollars(row.customerPriceCents ?? row.offer?.priceCents)}</strong><span>Customer part price · ${dollars(row.landedCostCents ?? row.offer?.priceCents)} shop cost</span></div><dl class="part-facts"><div><dt>Margin</dt><dd>${dollars(row.grossPartMarginCents ?? 0)}</dd></div><div><dt>Warranty</dt><dd>${escapeHtml(row.offer?.warrantyMonths ?? row.part?.warrantyMonths ?? "—")} mo</dd></div><div><dt>Delivery</dt><dd>${escapeHtml(row.offer?.deliveryDate ?? "—")}</dd></div><div><dt>Available</dt><dd>${escapeHtml(row.offer?.inventory ?? "—")}</dd></div></dl></article>`).join("")}</div>`;
   } else if (view === "estimate") {
     const estimate = data.estimate; state.approval = String(data.approval?.status ?? "pending"); state.pending = "Customer approval"; statusPill.textContent = "Approval pending"; statusPill.className = "status-pill pending";
@@ -102,7 +109,14 @@ function render(view, data) {
     state.pending = "None"; statusPill.textContent = "Scheduled"; statusPill.className = "status-pill good";
     canvas.innerHTML = `<div class="summary-card good"><span class="eyebrow">Transaction complete</span><h3>Order placed · ${escapeHtml(displayBay(data.scheduleSlot?.bayId))} reserved</h3><p>${escapeHtml(data.summary ?? "The supplier order and schedule were confirmed. Audit records were created for both actions.")}</p></div><div class="overview-grid"><div class="metric"><span>Order</span><strong>${escapeHtml(displayStatus(data.purchaseOrder?.status ?? "Placed"))}</strong></div><div class="metric"><span>Bay</span><strong>${escapeHtml(displayBay(data.scheduleSlot?.bayId))}</strong></div><div class="metric"><span>Job</span><strong>${escapeHtml(displayStatus(data.workOrder?.status ?? "Scheduled"))}</strong></div></div><div class="detail-grid"><div class="detail"><label>Scheduled start</label><p>${formatShopTime(data.scheduleSlot?.start)}</p></div><div class="detail"><label>Purchase order</label><p>${escapeHtml(data.purchaseOrder?.id ?? "Confirmed")}</p></div></div>`;
   } else if (view === "job") {
-    const wo = data.workOrder ?? state.workOrder; const asset = data.asset ?? state.asset; if (wo) state.workOrder = wo; if (asset) state.asset = asset; if (data.approval?.status) state.approval = data.approval.status;
+    const wo = data.workOrder ?? state.workOrder; const asset = data.asset ?? state.asset;
+    if (wo) state.workOrder = wo;
+    if (asset) state.asset = asset;
+    if ("approval" in data) {
+      state.approval = displayStatus(data.approval?.status ?? "Not requested");
+      if (data.approval?.status === "pending") state.pending = "Customer approval";
+      else if (state.pending === "Customer approval") state.pending = "None";
+    }
     statusPill.textContent = data.approval?.status === "approved" ? "Approved" : "Job updated"; statusPill.className = data.approval?.status === "approved" ? "status-pill good" : "status-pill pending";
     canvas.innerHTML = `<div class="summary-card ${data.approval?.status === "approved" ? "good" : ""}"><span class="eyebrow">Job status</span><h3>${wo ? `Work order ${escapeHtml(wo.workOrderNumber)}` : "Diagnostic recorded"}</h3><p>${escapeHtml(data.summary ?? (data.approval?.status === "approved" ? "Customer approval is complete." : "The diagnostic record is stored on the active work order."))}</p></div>${wo ? `<div class="overview-grid"><div class="metric"><span>Job</span><strong>${escapeHtml(displayStatus(wo.status))}</strong></div><div class="metric"><span>Approval</span><strong>${escapeHtml(displayStatus(data.approval?.status ?? "Not requested"))}</strong></div><div class="metric"><span>Parts order</span><strong>${escapeHtml(displayStatus(data.purchaseOrder?.status ?? "Not placed"))}</strong></div></div>` : ""}`;
   } else if (view === "error") {

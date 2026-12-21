@@ -118,6 +118,7 @@ export class FloOrchestrator {
   private async remember(actor: Actor, patch: Partial<ContextMemory>): Promise<ContextMemory> {
     const current = await this.memory.get(actor.id);
     const activeWorkOrderId = patch.activeWorkOrderId ?? current?.activeWorkOrderId ?? null;
+    const job = current?.activeWorkOrderId === activeWorkOrderId ? current : undefined;
     const recent = patch.recentWorkOrderIds ?? current?.recentWorkOrderIds ?? [];
     const next: ContextMemory = {
       actorId: actor.id,
@@ -125,8 +126,8 @@ export class FloOrchestrator {
       recentWorkOrderIds: activeWorkOrderId === null ? recent : [activeWorkOrderId, ...recent.filter((id) => id !== activeWorkOrderId)].slice(0, 10),
       recentAssetId: patch.recentAssetId ?? current?.recentAssetId ?? null,
       recentCustomerId: patch.recentCustomerId ?? current?.recentCustomerId ?? null,
-      selectedSupplierPart: patch.selectedSupplierPart ?? current?.selectedSupplierPart ?? null,
-      pendingApprovalId: patch.pendingApprovalId ?? current?.pendingApprovalId ?? null,
+      selectedSupplierPart: patch.selectedSupplierPart === undefined ? job?.selectedSupplierPart ?? null : patch.selectedSupplierPart,
+      pendingApprovalId: patch.pendingApprovalId ?? job?.pendingApprovalId ?? null,
       updatedAt: this.clock().toISOString()
     };
     await this.memory.put(next);
@@ -411,7 +412,7 @@ export class FloOrchestrator {
       for (const item of ranked) item.reasons.unshift("Ranked by gross part profit in cents, not margin percentage; shipping is passed through at cost.");
     }
     const recommendation = ranked[0] ?? null;
-    if (recommendation !== null) await this.remember(actor, { activeWorkOrderId: workOrder.id, recentAssetId: asset.id, selectedSupplierPart: recommendation.offer });
+    await this.remember(actor, { activeWorkOrderId: workOrder.id, recentAssetId: asset.id, selectedSupplierPart: recommendation?.offer ?? null });
     return {
       workOrder,
       asset,

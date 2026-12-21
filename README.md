@@ -53,9 +53,11 @@ Open [the local shop](http://127.0.0.1:4200/shop) with fresh sample data and ent
 1. Enter `Open work order 1842`, then `The alternator failed`.
 2. Enter `Find compatible replacements under $300 that can arrive tomorrow`, then `Which gives us the best margin without using the cheapest part?` Expect Premier Auto Source at a shop cost of $289 and a customer part price of $390.15.
 3. Enter `Add it to the estimate and request approval`. The $561.33 estimate should be pending.
-4. Enter `Simulate customer approval`. Select **Start a fresh conversation** and ask `What happened with the Ford?` to check that the approval survived.
+4. Ask `What is the customer approval status?` to check the pending request. Enter `Simulate customer approval` as a separate command to approve it in the demo. Select **Start a fresh conversation** and ask `What happened with the Ford?` to check that the approval survived.
 5. Enter `Order the alternator and schedule the truck in Bay 2 tomorrow morning`. Review the summary. No order or reservation exists yet.
 6. If the details are correct, enter `Confirm`. Expect a simulated order and a Bay 2 appointment for work order 1842.
+
+Use one work order number and one price limit per request. “Under” means strictly below the shop cost limit including shipping. For example, `Find compatible replacements under $180 that can arrive tomorrow` selects the $171 offer. A follow-up margin comparison keeps that limit. The shop demo accepts Bay 1 or Bay 2 for tomorrow morning. Bay 1 starts occupied.
 
 “Best margin” ranks parts by gross profit in dollars. Premier Auto Source yields $101.15 in gross part profit. The balanced ranking favors the $219 part from Supplier B. The [workflow test](tests/integration/demo-workflow.test.ts) checks both rankings and uses Supplier B for the full workflow. The [September 8 walkthrough](https://www.youtube.com/watch?v=5BxqSCW_XNc) shows the $561.33 estimate with Premier Auto Source.
 

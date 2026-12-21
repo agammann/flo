@@ -46,6 +46,7 @@ app.use(express.static(fileURLToPath(new URL("../public", import.meta.url)), {
 let client: Client | undefined;
 let transport: StreamableHTTPClientTransport | undefined;
 let pendingConfirmationToken: string | undefined;
+let lastComparisonLimit: number | undefined;
 
 const connect = async (): Promise<Client> => {
   if (client !== undefined) return client;
@@ -168,58 +169,81 @@ const narratedComparisonVoice = async (comparison: ComparisonResult, excludeChea
   return lead === null ? deterministic : `${lead} ${deterministic}`;
 };
 
-const handleCommand = async (command: string): Promise<CommandResult> => {
+// The supplier API uses an inclusive limit in cents. "Under" excludes the boundary.
+const costLimit = (amount: string, strict: boolean): number => {
+  const [dollars, fraction = ""] = amount.split(".");
+  const cents = Number(dollars) * 100 + Number(fraction.padEnd(2, "0"));
+  if (!Number.isSafeInteger(cents) || cents <= 0) throw new Error("Use a positive dollar amount with at most two decimal places.");
+  return strict ? cents - 1 : cents;
+};
+
+const parseComparison = (text: string) => {
+  const diagnosis = /^(?:the )?alternator failed[.,]? (?:and )?/.exec(text);
+  const request = text.slice(diagnosis?.[0].length ?? 0);
+  const search = /^find (?:compatible replacements?|(?:compatible )?alternators?)(?: (under|up to) \$?(\d+(?:\.\d{1,2})?)(?: dollars)?)?(?: (?:that can arrive |by )?tomorrow)?$/.exec(request);
+  if (search) {
+    const [, qualifier, amount] = search;
+    return {
+      recordFailure: Boolean(diagnosis),
+      maximumLandedCostCents: amount === undefined ? 30000 : costLimit(amount, qualifier === "under"),
+      margin: false,
+      excludeCheapest: false
+    };
+  }
+
+  const margin = /^(?:which gives us the )?best margin(?: without using the cheapest(?: part)?)?\??$/.test(text);
+  if (!margin && !/^without using the cheapest(?: part)?\??$/.test(text)) return null;
+  return {
+    recordFailure: false,
+    maximumLandedCostCents: lastComparisonLimit ?? 30000,
+    margin,
+    excludeCheapest: text.includes("without using the cheapest")
+  };
+};
+
+const handleCommand = async (command: string, invocations: Invocation[]): Promise<CommandResult> => {
   const text = command.trim();
-  const normalized = text.toLowerCase();
-  const invocations: Invocation[] = [];
+  const normalized = text.toLowerCase().replace(/\s+/g, " ").replace(/^alexa,? /, "").replace(/[.!]$/, "");
   if (text.length === 0) throw new Error("Say or type a command first.");
 
-  if (/open (?:work order|job)/i.test(text)) {
-    const number = text.match(/\b\d{3,}\b/)?.[0] ?? "1842";
+  const open = /^open (?:work order|job) #?(\d+)$/.exec(normalized);
+  if (open) {
+    const number = open[1]!;
     const workOrder = await invoke("get_work_order", { idOrNumber: number }, invocations) as Record<string, unknown>;
     const asset = await invoke("get_asset", {}, invocations) as Record<string, unknown>;
+    lastComparisonLimit = undefined;
+    pendingConfirmationToken = undefined;
     return {
       voice: `Work order ${String(workOrder.workOrderNumber)} is a ${String(asset.year)} ${String(asset.make)} ${String(asset.model)} with ${String(workOrder.complaint).toLowerCase()}. It is assigned to you and currently in ${String(workOrder.status)}.`,
       view: "work-order", data: { workOrder, asset }, invocations
     };
   }
 
-  if (normalized.includes("alternator failed") && !normalized.includes("find")) {
+  if (/^(?:the )?alternator failed$/.test(normalized)) {
     const diagnostic = await invoke("record_diagnostic", { finding: "Alternator failed." }, invocations);
     return { voice: "I added alternator failure to the diagnosis.", view: "job", data: diagnostic, invocations };
   }
 
-  if (normalized.includes("find") && (normalized.includes("alternator") || normalized.includes("compatible replacement"))) {
-    if (normalized.includes("failed")) await invoke("record_diagnostic", { finding: "Alternator failed." }, invocations);
+  const parts = parseComparison(normalized);
+  if (parts) {
+    const { maximumLandedCostCents, margin, excludeCheapest } = parts;
+    if (parts.recordFailure) await invoke("record_diagnostic", { finding: "Alternator failed." }, invocations);
     const window = await invoke("get_demo_time_window", {}, invocations) as { start: string };
     const comparison = await invoke("compare_parts", {
       category: "alternator",
-      maximumLandedCostCents: 30000,
+      maximumLandedCostCents,
       latestDeliveryDate: window.start.slice(0, 10),
-      excludeCheapest: false
+      excludeCheapest,
+      ranking: margin ? "gross_part_margin" : "balanced"
     }, invocations) as ComparisonResult;
+    lastComparisonLimit = maximumLandedCostCents;
     return {
-      voice: await narratedComparisonVoice(comparison, false, invocations),
+      voice: margin ? comparisonVoice(comparison, excludeCheapest, true) : await narratedComparisonVoice(comparison, excludeCheapest, invocations),
       view: "parts", data: comparison, invocations
     };
   }
 
-  if (normalized.includes("best margin") || normalized.includes("without using the cheapest")) {
-    const window = await invoke("get_demo_time_window", {}, invocations) as { start: string };
-    const comparison = await invoke("compare_parts", {
-      category: "alternator",
-      maximumLandedCostCents: 30000,
-      latestDeliveryDate: window.start.slice(0, 10),
-      excludeCheapest: true,
-      ranking: normalized.includes("best margin") ? "gross_part_margin" : "balanced"
-    }, invocations) as ComparisonResult;
-    return {
-      voice: normalized.includes("best margin") ? comparisonVoice(comparison, true, true) : await narratedComparisonVoice(comparison, true, invocations),
-      view: "parts", data: comparison, invocations
-    };
-  }
-
-  if (normalized.includes("add it") && normalized.includes("approval")) {
+  if (/^add it(?: to the estimate)? and request (?:customer )?approval$/.test(normalized)) {
     const estimate = await invoke("create_estimate", {}, invocations) as { totalCents: number };
     const approval = await invoke("request_customer_approval", {}, invocations);
     return {
@@ -228,24 +252,28 @@ const handleCommand = async (command: string): Promise<CommandResult> => {
     };
   }
 
-  if ((normalized.includes("simulate") || normalized.includes("customer")) && normalized.includes("approv")) {
-    const approval = await invoke("simulate_customer_approval", { status: "approved" }, invocations);
+  if (normalized === "simulate customer approval") {
+    const job = await invoke("get_job_status", { reference: "active job" }, invocations) as { approval: { id: string; status: string } | null };
+    if (job.approval?.status !== "pending") throw new Error("The active job has no pending customer approval.");
+    const approval = await invoke("simulate_customer_approval", { approvalId: job.approval.id, status: "approved" }, invocations);
     return { voice: "The simulated customer approved the estimate.", view: "approval", data: approval, invocations };
   }
 
-  if (normalized.includes("what happened") || normalized.includes("status")) {
-    const reference = normalized.includes("ford") ? "Ford" : "active job";
-    const status = await invoke("get_job_status", { reference }, invocations) as { summary?: string };
-    return {
-      voice: status.summary ?? "I retrieved the current job status.",
-      view: "job", data: status, invocations
-    };
+  const statusQuery = /^(?:(?:what is|what's|check|show) (?:the )?)?(?:(?:customer )?approval |(?:current )?job )?status(?: (?:of|for) (?:work order|job) #?(\d+))?\??$/.exec(normalized);
+  const approvalQuery = /^(?:(?:has the customer approved|did the customer approve)(?: the estimate)?|what is the status of (?:the )?customer approval)\??$/.test(normalized);
+  const ford = /^what happened (?:with|to) (?:the )?ford\??$/.test(normalized);
+  if (statusQuery || ford || approvalQuery) {
+    // get_customer_approval_status synchronizes records. Questions only need the read-only job projection.
+    const reference = ford ? "Ford" : statusQuery?.[1] ?? "active job";
+    const status = await invoke("get_job_status", { reference }, invocations) as { summary: string };
+    return { voice: status.summary, view: "job", data: status, invocations };
   }
 
-  if (normalized.includes("order") && normalized.includes("bay")) {
+  const order = /^order (?:the alternator|it) and schedule (?:(?:the truck )?in )?bay ([12]) tomorrow morning$/.exec(normalized);
+  if (order) {
     const window = await invoke("get_demo_time_window", {}, invocations) as { start: string; end: string };
     const prepared = await invoke("prepare_purchase_and_schedule", {
-      bayId: normalized.includes("bay 1") ? "bay-1" : "bay-2",
+      bayId: `bay-${order[1]}`,
       start: window.start,
       end: window.end,
       idempotencyKey: `sim-${randomUUID()}`
@@ -283,6 +311,7 @@ const handleCommand = async (command: string): Promise<CommandResult> => {
 
   if (/^(alexa[, ]+)?start over[.!]?$/i.test(text)) {
     pendingConfirmationToken = undefined;
+    lastComparisonLimit = undefined;
     return {
       voice: "Starting a new conversation. Your saved job state is still available when you ask about it.",
       view: "help",
@@ -291,12 +320,11 @@ const handleCommand = async (command: string): Promise<CommandResult> => {
     };
   }
 
-  return {
-    voice: "Try opening work order 1842, recording the alternator diagnosis, finding replacement parts, or asking what happened with the Ford.",
-    view: "help",
-    data: { examples: ["Open work order 1842", "The alternator failed", "Find compatible replacements under $300 that can arrive tomorrow"] },
-    invocations
-  };
+  if (/^open\b/.test(normalized)) throw new Error("Specify one work order number, for example “Open work order 1842”.");
+  if (/\b(?:bay|schedule)\b/.test(normalized)) throw new Error("The demo supports one bay, Bay 1 or Bay 2, tomorrow morning. Try “Order the alternator and schedule Bay 2 tomorrow morning”.");
+  if (/\bapprov/.test(normalized)) throw new Error("No approval was changed. Ask “What is the customer approval status?” or use “Simulate customer approval” as a separate demo command.");
+  if (/\bfind\b/.test(normalized)) throw new Error("Specify one price limit and delivery by tomorrow, for example “Find compatible replacements under $180 that can arrive tomorrow”.");
+  throw new Error("I could not match that request. Try one command at a time, such as “Open work order 1842”.");
 };
 
 app.get("/api/health", async (_request, response) => {
@@ -310,27 +338,30 @@ app.get("/api/health", async (_request, response) => {
 });
 
 app.post("/api/command", async (request, response) => {
+  const invocations: Invocation[] = [];
   try {
     const body = request.body as unknown;
     const commandValue = typeof body === "object" && body !== null && "command" in body
       ? (body as { command?: unknown }).command
       : undefined;
     const command = typeof commandValue === "string" ? commandValue : "";
-    response.json({ ok: true, ...(await handleCommand(command)) });
+    response.json({ ok: true, ...(await handleCommand(command, invocations)) });
   } catch (error) {
     const details = error instanceof Error && "details" in error ? (error as Error & { details?: ToolEnvelope["error"] }).details : undefined;
+    const voice = error instanceof Error ? error.message : "Flo could not complete that request.";
     response.status(400).json({
       ok: false,
-      voice: error instanceof Error ? error.message : "Flo could not complete that request.",
+      voice,
       view: "error",
-      data: details ?? null,
-      invocations: []
+      data: details ?? { message: voice },
+      invocations
     });
   }
 });
 
 app.post("/api/new-conversation", (_request, response) => {
   pendingConfirmationToken = undefined;
+  lastComparisonLimit = undefined;
   response.json({ ok: true });
 });
 
@@ -339,6 +370,7 @@ app.post("/api/reset", async (_request, response) => {
     const invocations: Invocation[] = [];
     const data = await invoke("reset_demo", { confirmation: "RESET FLO DEMO" }, invocations);
     pendingConfirmationToken = undefined;
+    lastComparisonLimit = undefined;
     response.json({ ok: true, data, invocations });
   } catch (error) {
     response.status(500).json({ ok: false, message: error instanceof Error ? error.message : "Reset failed." });
