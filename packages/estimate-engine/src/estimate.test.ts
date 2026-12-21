@@ -22,7 +22,22 @@ describe("estimate engine", () => {
     assert.equal(discounted.grossMarginCents, 22915);
 
     const free = calculateEstimate({ ...input, discountCents: original.subtotalCents + 1 });
+    assert.equal(free.discountCents, original.subtotalCents);
     assert.equal(free.grossMarginCents, -free.shopCostCents);
+  });
+
+  it("rejects invalid part quantities, labor hours and discounts", () => {
+    const state = createDemoState();
+    const offer = state.supplierParts[0]!;
+    const part = state.parts.find((item) => item.id === offer.partId)!;
+    const input = { id: "estimate-test", workOrderId: "wo-1842", part, offer };
+    for (const invalid of [
+      { quantity: 0 }, { quantity: 1.5 }, { laborHours: -1 },
+      { discountCents: -100 }, { discountCents: 0.5 }
+    ]) {
+      assert.throws(() => calculateEstimate({ ...input, ...invalid }));
+    }
+    assert.equal(calculateEstimate({ ...input, laborHours: 0 }).laborItems[0]?.totalCents, 0);
   });
 
   it("calculates money entirely in integer cents", () => {

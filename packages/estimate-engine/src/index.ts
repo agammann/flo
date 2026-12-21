@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { estimateSchema } from "@flo/domain";
 import type { Estimate, EstimatePartItem, LaborItem, Part, SupplierPart } from "@flo/domain";
 
 export const estimatePolicySchema = z.object({
@@ -43,7 +44,7 @@ export const calculateEstimate = (input: CalculateEstimateInput): Estimate => {
   const policy = estimatePolicySchema.parse(input.policy ?? defaultEstimatePolicy);
   const quantity = input.quantity ?? 1;
   const laborHours = input.laborHours ?? 1.2;
-  const discountCents = input.discountCents ?? 0;
+  const requestedDiscount = estimateSchema.shape.discountCents.parse(input.discountCents ?? 0);
   const unitCustomerPriceCents = applyMarkup(input.offer.priceCents, policy.partMarkupBasisPoints);
   const lineCostCents = input.offer.priceCents * quantity + input.offer.shippingCostCents;
   const lineCustomerPriceCents = unitCustomerPriceCents * quantity + input.offer.shippingCostCents;
@@ -67,15 +68,16 @@ export const calculateEstimate = (input: CalculateEstimateInput): Estimate => {
     totalCents: laborTotalCents
   };
   const subtotalCents = lineCustomerPriceCents + laborTotalCents + policy.shopFeeCents;
+  const discountCents = Math.min(requestedDiscount, subtotalCents);
   const taxableSubtotalCents = lineCustomerPriceCents +
     (policy.taxableLabor ? laborTotalCents : 0) +
     (policy.taxableFees ? policy.shopFeeCents : 0);
   const taxCents = percentage(Math.max(0, taxableSubtotalCents - discountCents), policy.taxRateBasisPoints);
-  const discountedSubtotalCents = Math.max(0, subtotalCents - discountCents);
+  const discountedSubtotalCents = subtotalCents - discountCents;
   const totalCents = discountedSubtotalCents + taxCents;
   const now = (input.now ?? new Date()).toISOString();
 
-  return {
+  return estimateSchema.parse({
     id: input.id,
     workOrderId: input.workOrderId,
     laborItems: [laborItem],
@@ -92,7 +94,7 @@ export const calculateEstimate = (input: CalculateEstimateInput): Estimate => {
     approvalStatus: "not_requested",
     createdAt: now,
     updatedAt: now
-  };
+  });
 };
 
 export const formatCurrency = (cents: number, currency = "USD"): string =>
