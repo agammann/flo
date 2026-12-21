@@ -13,15 +13,16 @@ export interface CompatibilityResult {
 }
 
 const normalize = (value: string): string => value.trim().toLocaleLowerCase();
-const includesNormalized = (values: string[], candidate: string): boolean =>
-  values.some((value) => normalize(value) === normalize(candidate));
+const includesNormalized = (values: string[], candidate: string): boolean => {
+  const normalized = normalize(candidate);
+  return values.some((value) => normalize(value) === normalized);
+};
 
 export const checkCompatibility = (asset: Asset, part: Part): CompatibilityResult => {
+  const identity = { assetId: asset.id, partId: part.id, partNumber: part.partNumber };
   if (asset.type !== "vehicle") {
     return {
-      assetId: asset.id,
-      partId: part.id,
-      partNumber: part.partNumber,
+      ...identity,
       status: "unknown",
       compatible: null,
       reasonCode: "UNSUPPORTED_ASSET_TYPE",
@@ -29,11 +30,10 @@ export const checkCompatibility = (asset: Asset, part: Part): CompatibilityResul
     };
   }
 
-  if (asset.year === undefined || asset.engine === undefined) {
+  const { year, engine } = asset;
+  if (year === undefined || engine === undefined) {
     return {
-      assetId: asset.id,
-      partId: part.id,
-      partNumber: part.partNumber,
+      ...identity,
       status: "unknown",
       compatible: null,
       reasonCode: "ASSET_DATA_INCOMPLETE",
@@ -42,21 +42,19 @@ export const checkCompatibility = (asset: Asset, part: Part): CompatibilityResul
   }
 
   const baseMatches = part.compatibilityRules.filter((rule) =>
-    rule.years.includes(asset.year as number) &&
+    rule.years.includes(year) &&
     includesNormalized(rule.makes, asset.make) &&
     includesNormalized(rule.models, asset.model) &&
-    (rule.engines === undefined || includesNormalized(rule.engines, asset.engine as string))
+    (rule.engines === undefined || includesNormalized(rule.engines, engine))
   );
-  const normalizedTrim = asset.trim?.trim();
+  const trim = asset.trim?.trim();
   const matches = baseMatches.some((rule) =>
-    rule.trims === undefined || (normalizedTrim !== undefined && normalizedTrim.length > 0 && includesNormalized(rule.trims, normalizedTrim))
+    rule.trims === undefined || (trim && includesNormalized(rule.trims, trim))
   );
 
-  if (!matches && (normalizedTrim === undefined || normalizedTrim.length === 0) && baseMatches.some((rule) => rule.trims !== undefined)) {
+  if (!matches && !trim && baseMatches.length > 0) {
     return {
-      assetId: asset.id,
-      partId: part.id,
-      partNumber: part.partNumber,
+      ...identity,
       status: "unknown",
       compatible: null,
       reasonCode: "ASSET_DATA_INCOMPLETE",
@@ -66,24 +64,20 @@ export const checkCompatibility = (asset: Asset, part: Part): CompatibilityResul
 
   if (!matches) {
     return {
-      assetId: asset.id,
-      partId: part.id,
-      partNumber: part.partNumber,
+      ...identity,
       status: "incompatible",
       compatible: false,
       reasonCode: "NO_MATCHING_RULE",
-      reason: `${part.partNumber} has no compatibility rule for ${asset.year} ${asset.make} ${asset.model} ${asset.engine}.`
+      reason: `${part.partNumber} has no compatibility rule for ${year} ${asset.make} ${asset.model} ${engine}.`
     };
   }
 
   return {
-    assetId: asset.id,
-    partId: part.id,
-    partNumber: part.partNumber,
+    ...identity,
     status: "compatible",
     compatible: true,
     reasonCode: "EXACT_RULE_MATCH",
-    reason: `${part.partNumber} supports ${asset.year} ${asset.make} ${asset.model} ${asset.engine}.`
+    reason: `${part.partNumber} supports ${year} ${asset.make} ${asset.model} ${engine}.`
   };
 };
 

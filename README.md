@@ -46,9 +46,9 @@ with a battery warning light and intermittent starting trouble. The preview
 reads a fresh copy of the sample data in memory. It sends no requests and
 leaves any running demo unchanged.
 
-### Try one fictional repair
+## Shop demonstration workflow
 
-In a fresh local shop, enter each command separately. All actions use simulated services. Appointment times use the shop’s Pacific time (PST in winter, PDT in summer), regardless of your device settings.
+Open [the local shop](http://127.0.0.1:4200/shop) with fresh sample data and enter each command separately. All actions use simulated services. Appointment times use the shop’s Pacific time (PST in winter, PDT in summer), regardless of your device settings.
 
 1. Enter `Open work order 1842`, then `The alternator failed`.
 2. Enter `Find compatible replacements under $300 that can arrive tomorrow`, then `Which gives us the best margin without using the cheapest part?` Expect Premier Auto Source at a shop cost of $289 and a customer part price of $390.15.
@@ -56,6 +56,8 @@ In a fresh local shop, enter each command separately. All actions use simulated 
 4. Enter `Simulate customer approval`. Select **Start a fresh conversation** and ask `What happened with the Ford?` to check that the approval survived.
 5. Enter `Order the alternator and schedule the truck in Bay 2 tomorrow morning`. Review the summary. No order or reservation exists yet.
 6. If the details are correct, enter `Confirm`. Expect a simulated order and a Bay 2 appointment for work order 1842.
+
+“Best margin” ranks parts by gross profit in dollars. Premier Auto Source yields $101.15 in gross part profit. The balanced ranking favors the $219 part from Supplier B. The [workflow test](tests/integration/demo-workflow.test.ts) checks both rankings and uses Supplier B for the full workflow. The [September 8 walkthrough](https://www.youtube.com/watch?v=5BxqSCW_XNc) shows the $561.33 estimate with Premier Auto Source.
 
 ## The problem
 
@@ -74,23 +76,6 @@ The fixed fictional owner is chosen server-side, not from tool arguments or requ
 `pnpm --filter @flo/mcp start:customer` (after building) starts an isolated customer-only website on loopback port 4400. It is disabled by default. The implementation exchanges Amazon authorization codes server-side, validates audience/user identity, creates short-lived HttpOnly sessions and requires a trusted operator-maintained Amazon-ID-to-shop-customer mapping before any repair access. Signing in does **not** establish repair ownership. Tests use simulated Amazon responses, not real Amazon credentials.
 
 The separate [AWS staging website](https://i4ceh4qpdg.execute-api.us-west-2.amazonaws.com/) is deployed. Real Amazon sign-in has been exercised; the authenticated-unlinked UI keeps repair information blocked pending shop verification. The [September 8 pairing test](docs/verification/fictional-a-pairing-completed-2026-09-08.md) completed a separately authorized fictional-customer designation, private operator approval and explicit customer redemption. The temporary operator grant was removed and subsequent invocation denial verified. The [hosted fixture test](docs/verification/customer-repair-fixture-live-2026-09-08.md) then verified A-only repair access, B/unknown denial, absent-estimate handling and logout. No second Amazon account or real-world repair-ownership proof was tested. Hosted fixtures are independent of local shop data. Website sessions and AWS service credentials cannot unlock the website's closed Alexa routes. Follow the [identity architecture and controlled setup guide](docs/architecture/customer-identity.md); do not expose the shop demo or raw mock APIs. This is not a certification-ready release.
-
-## Shop demonstration workflow
-
-Open `http://127.0.0.1:4200/shop` for the original operational simulation. It is not the consumer add-on surface.
-
-1. “Open work order 1842.”
-2. “The alternator failed.”
-3. “Find compatible replacements under $300 that can arrive tomorrow.”
-4. “Which gives us the best margin without using the cheapest part?”
-5. “Add it to the estimate and request approval.”
-6. Simulate the customer approving the estimate.
-7. Start a fresh conversational session: “What happened with the Ford?”
-8. “Order the alternator and schedule the truck in Bay 2 tomorrow morning.”
-9. Flo returns a transaction summary and executes nothing.
-10. “Confirm.” Flo revalidates authorization, approval, offer, and schedule availability; then it places the order, reserves the bay, updates the work order, and writes audit records.
-
-The integration test at `tests/integration/demo-workflow.test.ts` exercises the stateful workflow using the balanced recommendation and separately verifies gross-profit sorting. The local “best margin” command explicitly interprets margin as gross part profit in dollars, not percentage: it selects the $289 option with $101.15 gross part profit, not the balanced $219 option. The [September 8 replacement video](https://www.youtube.com/watch?v=5BxqSCW_XNc) shows this corrected ranking and the matching $561.33 estimate; the earlier video is historical. The transport test negotiates `2025-11-25` and invokes real MCP tools.
 
 ## Architecture
 
@@ -150,7 +135,7 @@ The visual simulator follows the Alexa+ design guidance in the areas that can be
 
 ## Deterministic safeguards
 
-- Compatibility is exact seeded fitment data evaluated by year, make, model, trim, engine, category, and part number. Results are `compatible`, `incompatible`, or `unknown` with explanation codes.
+- Flo searches by part category, then checks each part’s fitment rules against the vehicle’s year, make, model, engine and trim. Results are `compatible`, `incompatible`, or `unknown` with explanation codes.
 - All money uses integer cents and basis points. The seeded Supplier B estimate calculates $219.00 shop cost, 35% markup, $295.65 customer part price, 1.2 hours at $105, $12 shop supplies, $25.38 tax, and a $459.03 total.
 - Role permissions are enforced before service operations.
 - Customer approval must be current and approved before purchase preparation.
@@ -351,7 +336,7 @@ not general Alexa+ deployment or model quality.
 
 ## Adding an integration
 
-Implement the relevant interface in `packages/adapters`, validate the provider response into Flo domain types, and inject the adapter into the orchestrator. The supplier contract includes search, availability, order, status, cancel, and reset operations. `MockSupplierAdapter` is intentionally an HTTP implementation rather than a frontend fixture, so a future Napa, AutoZone, dealer, Amazon Business, or generic ERP adapter can replace it without changing the MCP surface. See `docs/api/adding-an-adapter.md`.
+Implement the relevant interface in `packages/adapters`, validate the provider response into Flo domain types, and inject the adapter into the orchestrator. For example, [`HttpSupplierAdapter`](packages/adapters/src/index.ts) implements `SupplierAdapter` for the simulated supplier service. Search results include availability. The other methods place orders, check order status, cancel orders and reset the demo. See [Adding a service adapter](docs/api/adding-an-adapter.md).
 
 No commercial integrations are claimed in this repository.
 

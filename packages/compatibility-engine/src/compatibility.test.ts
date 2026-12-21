@@ -10,13 +10,10 @@ describe("compatibility engine", () => {
     assert.ok(asset);
     const results = state.parts.map((part) => checkCompatibility(asset, part));
     assert.equal(results.filter((result) => result.status === "compatible").length, 3);
-    assert.deepEqual(results.find((result) => result.partNumber === "ALT-GM-220") && {
-      status: results.find((result) => result.partNumber === "ALT-GM-220")?.status,
-      reasonCode: results.find((result) => result.partNumber === "ALT-GM-220")?.reasonCode
-    }, {
-      status: "incompatible",
-      reasonCode: "NO_MATCHING_RULE"
-    });
+    const chevrolet = results.find((result) => result.partNumber === "ALT-GM-220");
+    assert.ok(chevrolet);
+    assert.equal(chevrolet.status, "incompatible");
+    assert.equal(chevrolet.reasonCode, "NO_MATCHING_RULE");
   });
 
   it("recommends the premium Supplier B offer when the cheapest option is excluded", () => {
@@ -57,6 +54,8 @@ describe("compatibility engine", () => {
     assert.equal(checkCompatibility({ ...asset, trim: undefined }, unrestrictedPart).status, "compatible");
     assert.equal(checkCompatibility({ ...asset, trim: "" }, part).status, "unknown");
     assert.equal(checkCompatibility({ ...asset, trim: "   " }, part).status, "unknown");
+    assert.equal(checkCompatibility({ ...asset, trim: " xLt " }, part).status, "compatible");
+    assert.equal(checkCompatibility({ ...asset, trim: undefined, year: 2018 }, part).status, "incompatible");
     assert.equal(checkCompatibility({ ...asset, trim: "Raptor" }, part).status, "incompatible");
   });
 });
