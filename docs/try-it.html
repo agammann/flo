@@ -211,7 +211,7 @@ footer { padding: 24px 0; flex-wrap: wrap }
   <p id="workflow-status" role="status"></p>
 </section>
 <footer>
-  <span>The original estimate is pending in the sample. Edits are local drafts.</span>
+  <span>All estimates stay unsent in this demo, even after a fictional approval or decline.</span>
   <a href="https://github.com/agammann/flo/blob/dbe78d5ef9218a4c155503d45c344462c0c61c0a/packages/estimate-engine/src/estimate.test.ts">Estimate tests</a>
 </footer>
 <script>
@@ -242,6 +242,12 @@ function calculateEstimate(offer, discount) {
     margin: net - offer.price - offer.shipping };
 }
 
+function quoteStatus(discount, decided, approval) {
+  return discount === null ? "Check discount"
+    : !decided ? "Sample pending · unsent"
+    : approval ? "Sample approved · unsent" : "Sample declined · unsent";
+}
+
 const amount = byId("amount");
 let approval = null, decided = false;
 let lastQuoteKey = null;
@@ -254,10 +260,11 @@ function workflow() {
   if (lastQuoteKey !== null && selected !== Number(lastQuoteKey.split(":")[0])) altReceived.checked = false;
   if (lastQuoteKey !== key) { approval = null; decided = false; }
   lastQuoteKey = key;
+  byId("status").textContent = quoteStatus(discount, decided, approval);
   byId("workflow-estimate").textContent = discount === null ? "Correct the discount to review the estimate."
     : "Current estimate: " + formatCurrency(estimate.total);
   byId("approve-estimate").disabled = byId("decline-estimate").disabled = discount === null;
-  byId("workflow-decision").textContent = !decided ? "Customer decision pending." : approval ? "Approved current estimate." : "Customer declined current estimate.";
+  byId("workflow-decision").textContent = !decided ? "Customer decision pending." : approval ? "Fictional approval recorded for current estimate. Nothing sent." : "Fictional decline recorded for current estimate. Nothing sent.";
   const missing = [!altReceived.checked && "alternator", !beltReceived.checked && "shop supplies"].filter(Boolean);
   byId("workflow-status").textContent = missing.length ? "Job blocked: waiting for " + missing.join(" and ") + "."
     : approval ? "Ready for the sample repair: parts received and current estimate approved."
@@ -308,11 +315,9 @@ function render() {
   byId("error").textContent = message;
   toggle.setAttribute("aria-pressed", String(discount === 1000));
   toggle.textContent = discount === 1000 ? "Remove $10" : "Apply $10";
-  byId("status").textContent = invalid ? "Check discount"
-    : offer === offers[0] && discount === 0 ? "Awaiting approval" : "Draft · unsent";
   const savings = calculateEstimate(offer, 0).total - estimate.total;
   byId("context").textContent = savings
-    ? "Local sample · " + formatCurrency(savings) + " saved including tax"
+    ? "Fictional sample · " + formatCurrency(savings) + " saved including tax · Nothing sent"
     : "Fictional sample · No requests sent";
   for (const [key, cents] of Object.entries(estimate)) {
     byId(key).textContent = invalid && !["part", "subtotal"].includes(key) ? "—" : formatCurrency(cents);
