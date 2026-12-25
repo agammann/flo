@@ -130,6 +130,11 @@ footer { padding: 24px 0; flex-wrap: wrap }
   .quote .row { flex-wrap: wrap }
   main { --pad: 12px }
 }
+.walkthrough {width:min(1040px,91%);margin:24px auto;padding:20px;border:1px solid currentColor;border-radius:14px}
+.walkthrough fieldset{margin:14px 0;padding:12px;border:1px solid currentColor;border-radius:8px}
+.walkthrough legend{font-weight:600}
+.walkthrough .row{gap:10px;flex-wrap:wrap}
+.walkthrough p{margin:10px 0}
 </style>
 </head>
 <body>
@@ -187,10 +192,24 @@ footer { padding: 24px 0; flex-wrap: wrap }
     <div class="row">Subtotal <b id="subtotal"></b></div>
     <div class="row">Discount applied <b id="off"></b></div>
     <div class="row">Tax · 8.25% <b id="tax"></b></div>
-    <div class="row margin">Gross margin <b id="margin"></b></div>
-    <small>Discounted subtotal less part cost and shipping.</small>
+    <div class="row margin">Subtotal after part cost <b id="margin"></b></div>
+    <small>After discounts, before tax. Includes what you charge for labor and supplies, but does not subtract what they cost the shop.</small>
   </section>
 </main>
+<section class="walkthrough" aria-labelledby="workflow-title">
+  <h2 id="workflow-title">Fictional repair-job walkthrough</h2>
+  <p>Alex's sample vehicle needs an alternator and shop supplies. This local practice workflow does not place orders or contact customers.</p>
+  <fieldset><legend>Parts received</legend>
+    <label><input id="received-alt" type="checkbox"> Selected alternator received</label><br>
+    <label><input id="received-belt" type="checkbox"> Shop supplies received</label>
+  </fieldset>
+  <fieldset><legend>Estimate and customer decision</legend>
+    <p id="workflow-estimate"></p>
+    <div class="row"><button id="approve-estimate">Record fictional approval</button><button id="decline-estimate">Record fictional decline</button></div>
+    <p id="workflow-decision" role="status"></p>
+  </fieldset>
+  <p id="workflow-status" role="status"></p>
+</section>
 <footer>
   <span>The original estimate is pending in the sample. Edits are local drafts.</span>
   <a href="https://github.com/agammann/flo/blob/dbe78d5ef9218a4c155503d45c344462c0c61c0a/packages/estimate-engine/src/estimate.test.ts">Estimate tests</a>
@@ -224,6 +243,29 @@ function calculateEstimate(offer, discount) {
 }
 
 const amount = byId("amount");
+let approval = null, decided = false;
+let lastQuoteKey = null;
+const altReceived = byId("received-alt"), beltReceived = byId("received-belt");
+function workflow() {
+  const selected = choices.findIndex(radio => radio.checked);
+  const discount = discountCents();
+  const estimate = calculateEstimate(offers[selected], discount ?? 0);
+  const key = selected + ":" + (discount === null ? "invalid" : Math.min(discount, estimate.subtotal));
+  if (lastQuoteKey !== null && selected !== Number(lastQuoteKey.split(":")[0])) altReceived.checked = false;
+  if (lastQuoteKey !== key) { approval = null; decided = false; }
+  lastQuoteKey = key;
+  byId("workflow-estimate").textContent = discount === null ? "Correct the discount to review the estimate."
+    : "Current estimate: " + formatCurrency(estimate.total);
+  byId("approve-estimate").disabled = byId("decline-estimate").disabled = discount === null;
+  byId("workflow-decision").textContent = !decided ? "Customer decision pending." : approval ? "Approved current estimate." : "Customer declined current estimate.";
+  const missing = [!altReceived.checked && "alternator", !beltReceived.checked && "shop supplies"].filter(Boolean);
+  byId("workflow-status").textContent = missing.length ? "Job blocked: waiting for " + missing.join(" and ") + "."
+    : approval ? "Ready for the sample repair: parts received and current estimate approved."
+    : "Job blocked: current estimate needs customer approval.";
+}
+altReceived.addEventListener("change", workflow); beltReceived.addEventListener("change", workflow);
+byId("approve-estimate").addEventListener("click", () => { approval = true; decided = true; workflow(); });
+byId("decline-estimate").addEventListener("click", () => { approval = false; decided = true; workflow(); });
 const toggle = byId("toggle");
 const choices = offers.map((offer, index) => {
   const row = document.createElement("label");
@@ -277,6 +319,7 @@ function render() {
   }
   byId("cost").textContent = offer.supplier + " · Shop cost " + formatCurrency(offer.price)
     + " + " + formatCurrency(offer.shipping) + " shipping";
+  workflow();
 }
 
 amount.addEventListener("input", render);
@@ -285,6 +328,7 @@ toggle.addEventListener("click", () => {
   render();
 });
 function reset() {
+  approval = null; decided = false; lastQuoteKey = null; altReceived.checked = beltReceived.checked = false;
   choices[0].checked = true;
   amount.value = "0.00";
   render();
